@@ -23,3 +23,12 @@ code { overflow-wrap: anywhere; color: #c6e9ff; }
 .low { color: #a0edc8; }
 .muted, footer { color: #b4c3d6; }
 footer { margin-top: 2rem; border-top: 1px solid #33465a; }
+
+form { display: grid; gap: .55rem; }
+label { font-weight: 650; }
+input, button { font: inherit; border-radius: .45rem; padding: .65rem .85rem; }
+input { border: 1px solid #53677e; background: #121e2d; color: inherit; min-width: 0; }
+button { justify-self: start; background: #84ebd4; color: #102523; border: 0; font-weight: 700; cursor: pointer; }
+input:focus-visible, button:focus-visible { outline: 2px solid #84ebd4; outline-offset: .2rem; }
+#url-result:not(:empty) { margin: 1rem 0; padding: 0 1rem; border: 1px solid #33465a; border-radius: .75rem; }
+section + section { margin-top: 2rem; }

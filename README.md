@@ -1,6 +1,6 @@
 # PhishLens
 
-**[Explore the browser demo](https://0xh4r5h4cybersec-ui.github.io/PhishLens/)** · [Preview a case on GitHub](#try-an-investigation) · [Run locally](#run-locally) · [See screenshots](#screenshots)
+**[Open the browser URL Analyzer](https://0xh4r5h4cybersec-ui.github.io/PhishLens/)** · [Preview a case on GitHub](#try-an-investigation) · [Run locally](#run-locally) · [See screenshots](#screenshots)
 
 PhishLens is a defensive phishing investigation workbench with Local Mode for workstation use and a session-only Public Demo Mode for public hosting. It analyzes suspicious URLs, emails, attachments, and indicators of compromise, then explains the evidence and suggested follow-up for each finding.
 
@@ -25,7 +25,7 @@ Verify the invoice through a known billing channel. Authentication results were 
 
 </details>
 
-The browser demo shows saved results for synthetic examples. Use the [local workbench](#run-locally) to analyze your own inputs.
+The browser URL Analyzer checks your own URL inputs without contacting their destinations. It uses a smaller rule set than the Python analyzer. Use the [local workbench](#run-locally) for email and attachment analysis, case management, and optional intelligence lookups.
 
 ## Features
 

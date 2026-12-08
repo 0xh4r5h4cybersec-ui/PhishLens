@@ -4,20 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore synthetic phishing investigations and see how PhishLens scores the evidence.">
-  <title>PhishLens | Investigation demo</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PhishLens | Browser URL Analyzer</title>
   <link rel="stylesheet" href="demo.css">
+  <script type="module" src="browser.mjs"></script>
 </head>
 <body>
   <main>
     <header>
       <a href="https://github.com/0xh4r5h4cybersec-ui/PhishLens">View source on GitHub ↗</a>
       <h1>PhishLens</h1>
-      <p class="intro">Explore how a phishing investigation turns evidence into a risk estimate.</p>
-      <p>Choose a case to review saved results from the PhishLens analyzers. This demo uses synthetic inputs. The full workbench runs locally.</p>
+      <p class="intro">Inspect suspicious URL text in your browser.</p>
     </header>
 
-    <section aria-label="Sample investigations">
-      <details open>
+    <section aria-labelledby="url-heading">
+      <h2 id="url-heading">URL Analyzer</h2>
+      <p>The browser analyzes your input locally without visiting or sending it anywhere.</p>
+      <form id="url-form">
+        <label for="indicator">Suspicious URL</label>
+        <input id="indicator" name="indicator" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8192" required placeholder="https://example.invalid/login">
+        <button type="submit">Analyze URL</button>
+      </form>
+      <noscript>Enable JavaScript to analyze URLs. The sample investigations below are available without JavaScript.</noscript>
+      <div id="url-result" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="sample-heading">
+      <h2 id="sample-heading">Sample investigations</h2>
+      <p>Saved results from the Python workbench, using synthetic inputs.</p>
+      <details>
         <summary>Invoice verification email <span class="critical">77 / 100 · Critical</span></summary>
         <p>The message says an account will be suspended unless the recipient verifies an invoice.</p>
         <dl>
