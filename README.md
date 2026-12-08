@@ -1,5 +1,9 @@
 # PhishLens
 
+**[Open PhishLens locally](http://127.0.0.1:8501/)** · [Install on Kali Linux](#installation-on-kali-linux) · [Start the app](#run-locally) · [See screenshots](#screenshots)
+
+Start the Streamlit server on your computer before opening the local link.
+
 PhishLens is a defensive phishing investigation workbench with Local Mode for workstation use and a session-only Public Demo Mode for public hosting. It analyzes suspicious URLs, emails, attachments, and indicators of compromise, then explains the evidence and suggested follow-up for each finding.
 
 PhishLens is designed for learning and first-pass investigation. Its heuristic score is an estimate, not a verdict, and analysts should validate findings in context.
