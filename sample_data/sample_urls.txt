@@ -1,0 +1,5 @@
+# Synthetic examples use reserved example domains; none should be visited.
+https://www.example.com/docs/start
+http://192.0.2.10:8080/account
+https://paypal.example@paypa1.invalid/verify
+https://a.b.c.d.e.example.com/verify

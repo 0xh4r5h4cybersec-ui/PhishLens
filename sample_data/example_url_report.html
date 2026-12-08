@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishLens Investigation Report · PL-012345ABCDEF</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#172033;background:#f6f8fb}
+h1,h2{color:#17304f} .meta,.finding{background:#fff;border:1px solid #dbe3ee;border-radius:10px;padding:1rem;margin:1rem 0}
+.score{font-size:1.35rem;font-weight:700;color:#087f73} pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f9;padding:1rem;border-radius:8px}
+table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #dbe3ee;padding:.6rem;text-align:left;overflow-wrap:anywhere}
+</style></head><body>
+<h1>PhishLens Investigation Report</h1>
+<section class="meta"><p><strong>Case:</strong> PL-012345ABCDEF</p>
+<p><strong>Analysis date:</strong> 2026-12-08T10:00:00+00:00</p>
+<p><strong>Generated:</strong> 2026-12-08T10:01:00+00:00</p>
+<p><strong>Type:</strong> url</p>
+<p class="score">Risk: 54/100 · High</p></section>
+<h2>Risk details</h2><pre>{
+  &quot;score&quot;: 54,
+  &quot;classification&quot;: &quot;High&quot;,
+  &quot;category_points&quot;: {
+    &quot;url&quot;: 54
+  }
+}</pre>
+<h2>Submitted indicator or file</h2><pre>{
+  &quot;url&quot;: &quot;https://paypa1.invalid/login&quot;,
+  &quot;valid&quot;: true,
+  &quot;scheme&quot;: &quot;https&quot;,
+  &quot;hostname&quot;: &quot;paypa1.invalid&quot;,
+  &quot;registrable_domain&quot;: &quot;paypa1.invalid&quot;,
+  &quot;domain_registration_status&quot;: &quot;not_checked&quot;
+}</pre>
+<h2>Extracted IOCs</h2><h3>Urls</h3><table><thead><tr><th>Indicator</th><th>Defanged</th></tr></thead><tbody><tr><td>https://paypa1.invalid/login</td><td>hxxps://paypa1[.]invalid/login</td></tr></tbody></table><h3>Domains</h3><table><thead><tr><th>Indicator</th><th>Defanged</th></tr></thead><tbody><tr><td>paypa1.invalid</td><td>paypa1[.]invalid</td></tr></tbody></table>
+<h2>Findings and reasoning</h2><article class='finding'><h3>LOW · Credential, verification, or payment wording</h3><p><strong>Evidence</strong><br>login</p><p><strong>Why it matters</strong><br>These path or parameter terms commonly appear in credential, account-verification, and payment lures. They also occur on legitimate login and billing pages.</p><p><strong>Next step</strong><br>Check whether the message context and independently verified registrable domain match the claimed organization.</p><p><strong>Risk contribution</strong>: 4</p></article><article class='finding'><h3>HIGH · Possible brand typosquatting</h3><p><strong>Evidence</strong><br>paypa1 is one edit from paypal</p><p><strong>Why it matters</strong><br>A registrable-domain label closely resembles a commonly impersonated brand, a pattern used to make deceptive domains look familiar. Similarity alone does not prove ownership or intent.</p><p><strong>Next step</strong><br>Verify the registrable domain through the brand&#x27;s known official channel and review the message context; do not rely on page appearance.</p><p><strong>Risk contribution</strong>: 50</p></article><article class='finding'><h3>INFO · Domain registration age not checked</h3><p><strong>Evidence</strong><br>No registration lookup performed</p><p><strong>Why it matters</strong><br>Domain age and registration data require a separate, reliable data source. This passive analyzer does not make external queries, and no result is not evidence that a domain is safe.</p><p><strong>Next step</strong><br>If age is relevant, consult an approved RDAP or threat-intelligence source with explicit consent before sending the domain.</p><p><strong>Risk contribution</strong>: 0</p></article>
+<h2>Threat intelligence</h2><article class='finding'><h3>Threat intelligence · not_linked</h3><p>No matching consented intelligence lookup was available for this case.</p><p><strong>Indicator</strong>: None</p><p><strong>Checked</strong>: —</p><p><strong>Disclosure</strong>: </p><pre>{}</pre></article>
+<h2>Recommended next steps</h2><ul><li>Check whether the message context and independently verified registrable domain match the claimed organization.</li><li>Verify the registrable domain through the brand&#x27;s known official channel and review the message context; do not rely on page appearance.</li><li>If age is relevant, consult an approved RDAP or threat-intelligence source with explicit consent before sending the domain.</li></ul>
+<h2>Limitations</h2><ul><li>Risk scores are heuristic estimates, not a definitive phishing or malware verdict.</li><li>Signals may be missing, spoofed, or context-dependent; validate evidence and investigate through trusted sources.</li><li>A clean or low score does not establish that an indicator or file is safe.</li><li>Indicator extraction is pattern-based and passive; it does not validate ownership, reputation, liveness, or maliciousness.</li><li>The URL was analyzed as text only; PhishLens did not resolve, visit, or follow it.</li></ul>
+</body></html>

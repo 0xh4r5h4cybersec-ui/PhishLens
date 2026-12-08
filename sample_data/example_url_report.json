@@ -1,0 +1,109 @@
+{
+  "case_id": "PL-012345ABCDEF",
+  "analysis_date": "2026-12-08T10:00:00+00:00",
+  "generated_at": "2026-12-08T10:01:00+00:00",
+  "analysis_type": "url",
+  "submitted_indicator_or_file": {
+    "url": "https://paypa1.invalid/login",
+    "valid": true,
+    "scheme": "https",
+    "hostname": "paypa1.invalid",
+    "registrable_domain": "paypa1.invalid",
+    "domain_registration_status": "not_checked"
+  },
+  "extracted_iocs": {
+    "input_characters_analyzed": 28,
+    "input_truncated": false,
+    "urls": [
+      {
+        "value": "https://paypa1.invalid/login",
+        "defanged_value": "hxxps://paypa1[.]invalid/login"
+      }
+    ],
+    "domains": [
+      {
+        "value": "paypa1.invalid",
+        "defanged_value": "paypa1[.]invalid"
+      }
+    ],
+    "ipv4_addresses": [],
+    "ipv6_addresses": [],
+    "email_addresses": [],
+    "file_hashes": [],
+    "suspicious_hostnames": [],
+    "computed_file_hashes": [],
+    "limitations": [
+      "Indicator extraction is pattern-based and passive; it does not validate ownership, reputation, liveness, or maliciousness."
+    ]
+  },
+  "analysis_findings": [
+    {
+      "title": "Credential, verification, or payment wording",
+      "severity": "low",
+      "evidence": "login",
+      "explanation": "These path or parameter terms commonly appear in credential, account-verification, and payment lures. They also occur on legitimate login and billing pages.",
+      "next_step": "Check whether the message context and independently verified registrable domain match the claimed organization.",
+      "category": "url",
+      "base_points": 4,
+      "contribution": 4,
+      "cap_applied": false
+    },
+    {
+      "title": "Possible brand typosquatting",
+      "severity": "high",
+      "evidence": "paypa1 is one edit from paypal",
+      "explanation": "A registrable-domain label closely resembles a commonly impersonated brand, a pattern used to make deceptive domains look familiar. Similarity alone does not prove ownership or intent.",
+      "next_step": "Verify the registrable domain through the brand's known official channel and review the message context; do not rely on page appearance.",
+      "category": "url",
+      "base_points": 50,
+      "contribution": 50,
+      "cap_applied": false
+    },
+    {
+      "title": "Domain registration age not checked",
+      "severity": "info",
+      "evidence": "No registration lookup performed",
+      "explanation": "Domain age and registration data require a separate, reliable data source. This passive analyzer does not make external queries, and no result is not evidence that a domain is safe.",
+      "next_step": "If age is relevant, consult an approved RDAP or threat-intelligence source with explicit consent before sending the domain.",
+      "category": "url",
+      "base_points": 0,
+      "contribution": 0,
+      "cap_applied": false
+    }
+  ],
+  "threat_intelligence_results": [
+    {
+      "source": null,
+      "indicator_type": null,
+      "indicator": null,
+      "status": "not_linked",
+      "summary": "No matching consented intelligence lookup was available for this case.",
+      "checked_at": null,
+      "disclosed_to_provider": false,
+      "disclosure": "",
+      "details": {},
+      "retry_after_seconds": null
+    }
+  ],
+  "risk_score": 54,
+  "risk_classification": "High",
+  "risk_details": {
+    "score": 54,
+    "classification": "High",
+    "category_points": {
+      "url": 54
+    }
+  },
+  "recommended_next_steps": [
+    "Check whether the message context and independently verified registrable domain match the claimed organization.",
+    "Verify the registrable domain through the brand's known official channel and review the message context; do not rely on page appearance.",
+    "If age is relevant, consult an approved RDAP or threat-intelligence source with explicit consent before sending the domain."
+  ],
+  "analysis_limitations": [
+    "Risk scores are heuristic estimates, not a definitive phishing or malware verdict.",
+    "Signals may be missing, spoofed, or context-dependent; validate evidence and investigate through trusted sources.",
+    "A clean or low score does not establish that an indicator or file is safe.",
+    "Indicator extraction is pattern-based and passive; it does not validate ownership, reputation, liveness, or maliciousness.",
+    "The URL was analyzed as text only; PhishLens did not resolve, visit, or follow it."
+  ]
+}
