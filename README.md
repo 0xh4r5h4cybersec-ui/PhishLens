@@ -1,12 +1,31 @@
 # PhishLens
 
-**[Open PhishLens locally](http://127.0.0.1:8501/)** · [Install on Kali Linux](#installation-on-kali-linux) · [Start the app](#run-locally) · [See screenshots](#screenshots)
-
-Start the Streamlit server on your computer before opening the local link.
+**[Explore the browser demo](https://0xh4r5h4cybersec-ui.github.io/PhishLens/)** · [Preview a case on GitHub](#try-an-investigation) · [Run locally](#run-locally) · [See screenshots](#screenshots)
 
 PhishLens is a defensive phishing investigation workbench with Local Mode for workstation use and a session-only Public Demo Mode for public hosting. It analyzes suspicious URLs, emails, attachments, and indicators of compromise, then explains the evidence and suggested follow-up for each finding.
 
 PhishLens is designed for learning and first-pass investigation. Its heuristic score is an estimate, not a verdict, and analysts should validate findings in context.
+
+## Try an investigation
+
+<details>
+<summary>Open the invoice verification case · 77/100 Critical</summary>
+
+The sample message urges the recipient to verify an invoice. PhishLens found these signals:
+
+| Points | Finding | Evidence |
+|--:|---|---|
+| 50 | Displayed link and destination differ | The message displays `billing.example/invoice` and points to `review.invalid/login/verify`. |
+| 25 | Reply-To differs from the sender domain | The sender uses `notices.example` and replies go to `support.invalid`. |
+| 2 | Urgent language | The message threatens account suspension. |
+
+Verify the invoice through a known billing channel. Authentication results were absent from the supplied headers.
+
+[Inspect the synthetic email](sample_data/demo_investigation.eml) · [Compare more examples in the browser demo](https://0xh4r5h4cybersec-ui.github.io/PhishLens/)
+
+</details>
+
+The browser demo shows saved results for synthetic examples. Use the [local workbench](#run-locally) to analyze your own inputs.
 
 ## Features
 

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore synthetic phishing investigations and see how PhishLens scores the evidence.">
+  <title>PhishLens | Investigation demo</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="https://github.com/0xh4r5h4cybersec-ui/PhishLens">View source on GitHub ↗</a>
+      <h1>PhishLens</h1>
+      <p class="intro">Explore how a phishing investigation turns evidence into a risk estimate.</p>
+      <p>Choose a case to review saved results from the PhishLens analyzers. This demo uses synthetic inputs. The full workbench runs locally.</p>
+    </header>
+
+    <section aria-label="Sample investigations">
+      <details open>
+        <summary>Invoice verification email <span class="critical">77 / 100 · Critical</span></summary>
+        <p>The message says an account will be suspended unless the recipient verifies an invoice.</p>
+        <dl>
+          <dt>+25 · Reply-To differs from the sender domain</dt>
+          <dd><code>billing@notices.example</code> sends the message. Replies go to <code>review@support.invalid</code>.</dd>
+          <dt>+50 · Displayed link and destination differ</dt>
+          <dd>The visible address is <code>billing.example/invoice</code>. The destination is <code>review.invalid/login/verify</code>.</dd>
+          <dt>+2 · Urgent language</dt>
+          <dd>The message pressures the recipient to act quickly. Urgency also appears in legitimate email.</dd>
+        </dl>
+        <p class="muted">Authentication-Results was absent. No independent email authentication was performed.</p>
+        <p><strong>Next step.</strong> Verify the invoice through a known billing channel and review the original message headers.</p>
+        <a href="https://github.com/0xh4r5h4cybersec-ui/PhishLens/blob/main/sample_data/demo_investigation.eml">Inspect the sample email source on GitHub ↗</a>
+      </details>
+
+      <details>
+        <summary>Brand lookalike URL <span class="high">55 / 100 · High</span></summary>
+        <p><code>hxxp://p4ypa1[.]invalid/login/verify</code></p>
+        <dl>
+          <dt>+50 · Brand resemblance</dt>
+          <dd>The domain label resembles PayPal after substituting <code>4 → a</code> and <code>1 → l</code>.</dd>
+          <dt>+4 · Sign-in and verification wording</dt>
+          <dd>The path contains <code>login</code> and <code>verify</code>.</dd>
+          <dt>+1 · HTTP scheme</dt>
+          <dd>The URL specifies unencrypted HTTP.</dd>
+        </dl>
+        <p><strong>Next step.</strong> Verify the domain through the brand’s known official channel.</p>
+      </details>
+
+      <details>
+        <summary>Ordinary sign-in URL <span class="low">4 / 100 · Low</span></summary>
+        <p><code>hxxps://accounts[.]example[.]com/login</code></p>
+        <dl>
+          <dt>+4 · Sign-in wording</dt>
+          <dd>The path contains <code>login</code>, a term commonly used by legitimate services.</dd>
+        </dl>
+        <p><strong>Next step.</strong> Confirm the expected domain before entering credentials.</p>
+      </details>
+    </section>
+
+    <footer>
+      <p>URL examples were analyzed as text. DNS, registration, reputation, redirects, and live page content were skipped.</p>
+      <a href="https://github.com/0xh4r5h4cybersec-ui/PhishLens#run-locally">Run the full PhishLens workbench ↗</a>
+    </footer>
+  </main>
+</body>
+</html>
