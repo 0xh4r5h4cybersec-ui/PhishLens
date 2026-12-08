@@ -53,3 +53,7 @@ The entire case is capped at 100. Category caps reduce repeated or overlapping s
 | 75–100 | Critical |
 
 These thresholds and all weights/caps can be changed by passing a `ScoringConfig`. Unknown severities are treated as informational. Scores are estimates, not definitive phishing or malware verdicts; missing results do not count as clean evidence. Analysts should inspect findings and next steps before acting.
+
+## Detection provenance
+
+Each scored finding carries a stable `PLH-...` rule ID, ruleset version, category, severity, rationale, evidence, recommended next step, and evidence-source class. Each assessment carries an analyzer-contract version, detection-ruleset version, and scoring configuration ID. Local history stores these fields with redacted finding evidence; rows created before provenance support are labeled `legacy`. See [detection_provenance.md](detection_provenance.md) for the ID/versioning policy.

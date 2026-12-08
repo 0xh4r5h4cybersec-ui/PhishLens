@@ -23,6 +23,8 @@ _ALLOWED_TYPES = {"url", "email", "attachment", "ioc"}
 _TYPE_LABELS = {"url": "URL", "email": "Email", "attachment": "Attachment", "ioc": "IOC"}
 _ALLOWED_CLASSIFICATIONS = {"Low", "Medium", "High", "Critical"}
 _MAX_FINDINGS = 1000
+_SCHEMA_VERSION = 3
+_OWNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 
 _URL_RE = re.compile(r"(?i)\b(?:https?|hxxps?)://[^\s<>\"']+")
 _AUTHORITY_RE = re.compile(r"(?i)(?<![\w.-])(?:[^\s/@:]+(?::[^\s/@]*)?@)[^\s,;]+")
@@ -101,10 +103,13 @@ def _connect(path: Path) -> sqlite3.Connection:
 
 
 def initialize_database(db_path: str | Path | None = None) -> Path:
-    """Create the schema if needed and restrict the database file permissions."""
+    """Create or safely extend the local schema without replacing existing rows."""
     path = get_database_path(db_path).resolve()
     with closing(_connect(path)) as connection:
         with connection:
+            current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            if current_version > _SCHEMA_VERSION:
+                raise RuntimeError("The local database schema is newer than this PhishLens version.")
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS analyses (
                 case_id TEXT PRIMARY KEY,
@@ -113,11 +118,119 @@ def initialize_database(db_path: str | Path | None = None) -> Path:
                 risk_score INTEGER NOT NULL CHECK (risk_score BETWEEN 0 AND 100),
                 classification TEXT NOT NULL CHECK (classification IN ('Low', 'Medium', 'High', 'Critical')),
                 summary TEXT NOT NULL,
-                findings_json TEXT NOT NULL
+                findings_json TEXT NOT NULL,
+                analyzer_contract_version TEXT NOT NULL DEFAULT 'legacy',
+                detection_ruleset_version TEXT NOT NULL DEFAULT 'legacy',
+                scoring_config_id TEXT NOT NULL DEFAULT 'legacy'
                 )"""
             )
+            # Existing installations predate schema versioning. These additions
+            # are idempotent and leave all previously stored analysis rows intact.
+            analysis_columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(analyses)").fetchall()
+            }
+            if "owner_id" not in analysis_columns:
+                connection.execute("ALTER TABLE analyses ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local'")
+            if "analyzer_contract_version" not in analysis_columns:
+                connection.execute("ALTER TABLE analyses ADD COLUMN analyzer_contract_version TEXT NOT NULL DEFAULT 'legacy'")
+            if "detection_ruleset_version" not in analysis_columns:
+                connection.execute("ALTER TABLE analyses ADD COLUMN detection_ruleset_version TEXT NOT NULL DEFAULT 'legacy'")
+            if "scoring_config_id" not in analysis_columns:
+                connection.execute("ALTER TABLE analyses ADD COLUMN scoring_config_id TEXT NOT NULL DEFAULT 'legacy'")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses(created_at DESC)")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_analyses_type ON analyses(analysis_type)")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_analyses_owner ON analyses(owner_id, created_at DESC)")
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS cases (
+                case_id TEXT PRIMARY KEY,
+                owner_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL CHECK (status IN ('New', 'Under Investigation', 'Confirmed Malicious', 'False Positive', 'Closed')),
+                tags_json TEXT NOT NULL DEFAULT '[]',
+                analyst_confidence INTEGER CHECK (analyst_confidence IS NULL OR analyst_confidence BETWEEN 0 AND 100),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_cases_owner_updated ON cases(owner_id, updated_at DESC)")
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS case_analyses (
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                analysis_id TEXT NOT NULL REFERENCES analyses(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                linked_at TEXT NOT NULL,
+                PRIMARY KEY (case_id, analysis_id)
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS case_notes (
+                note_id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                note TEXT NOT NULL,
+                created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS case_events (
+                event_id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                evidence_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS case_indicators (
+                indicator_id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                indicator_type TEXT NOT NULL,
+                indicator_value TEXT NOT NULL,
+                evidence TEXT NOT NULL,
+                source_analysis_id TEXT,
+                created_at TEXT NOT NULL,
+                UNIQUE (case_id, indicator_type, indicator_value)
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_case_indicators_value ON case_indicators(indicator_type, indicator_value)")
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS case_evidence (
+                evidence_id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                evidence_type TEXT NOT NULL,
+                reference TEXT NOT NULL,
+                sha256 TEXT,
+                description TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS finding_dispositions (
+                case_id TEXT NOT NULL REFERENCES cases(case_id) ON DELETE CASCADE,
+                owner_id TEXT NOT NULL,
+                analysis_id TEXT NOT NULL,
+                finding_key TEXT NOT NULL,
+                finding_title TEXT NOT NULL,
+                disposition TEXT NOT NULL CHECK (disposition IN ('Undetermined', 'Malicious', 'Benign', 'Needs Review')),
+                analyst_note TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (case_id, analysis_id, finding_key)
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS analysis_feedback (
+                analysis_id TEXT PRIMARY KEY REFERENCES analyses(case_id) ON DELETE CASCADE,
+                disposition TEXT NOT NULL CHECK (disposition IN ('False positive', 'Missed detection')),
+                reason TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("PRAGMA user_version = 3")
     try:
         path.chmod(0o600)
     except OSError:
@@ -167,7 +280,10 @@ def _stored_findings(risk_assessment: Any, analysis_type: str) -> list[dict[str,
             "next_step": next_step,
             "evidence_redacted": was_redacted,
         }
-        for name in ("category", "base_points", "contribution", "cap_applied"):
+        for name in (
+            "category", "base_points", "contribution", "cap_applied", "rule_id",
+            "rule_version", "evidence_source", "detection_category",
+        ):
             value = _finding_value(finding, name)
             if value is not None:
                 item[name] = value
@@ -184,6 +300,12 @@ def _record(row: sqlite3.Row) -> dict[str, Any]:
         "classification": row["classification"],
         "summary": row["summary"],
         "findings": json.loads(row["findings_json"]),
+        "owner_id": row["owner_id"] if "owner_id" in row.keys() else "local",
+        "provenance": {
+            "analyzer_contract_version": row["analyzer_contract_version"] if "analyzer_contract_version" in row.keys() else "legacy",
+            "detection_ruleset_version": row["detection_ruleset_version"] if "detection_ruleset_version" in row.keys() else "legacy",
+            "scoring_config_id": row["scoring_config_id"] if "scoring_config_id" in row.keys() else "legacy",
+        },
     }
 
 
@@ -191,12 +313,14 @@ def create_analysis(
     analysis_type: str,
     risk_assessment: Any,
     *,
+    owner_id: str = "local",
     db_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Persist a generated case with redacted findings and a generic summary."""
     normalized_type = str(analysis_type).strip().lower()
     if normalized_type not in _ALLOWED_TYPES:
         raise ValueError("Unsupported analysis type.")
+    normalized_owner = _validate_owner_id(owner_id)
     score = _risk_value(risk_assessment, "score")
     classification = _risk_value(risk_assessment, "classification")
     if isinstance(score, bool) or not isinstance(score, int) or not 0 <= score <= 100:
@@ -205,6 +329,10 @@ def create_analysis(
         raise ValueError("Unsupported risk classification.")
 
     findings = _stored_findings(risk_assessment, normalized_type)
+    provenance = _risk_value(risk_assessment, "provenance") or {}
+    analyzer_version = _risk_value(risk_assessment, "analyzer_contract_version") or (provenance.get("analyzer_contract_version") if isinstance(provenance, Mapping) else None) or "legacy"
+    ruleset_version = _risk_value(risk_assessment, "detection_ruleset_version") or (provenance.get("detection_ruleset_version") if isinstance(provenance, Mapping) else None) or "legacy"
+    scoring_config_id = _risk_value(risk_assessment, "scoring_config_id") or (provenance.get("scoring_config_id") if isinstance(provenance, Mapping) else None) or "legacy"
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     case_id = f"PL-{uuid.uuid4().hex[:12].upper()}"
     summary = f"{_TYPE_LABELS[normalized_type]} analysis: {len(findings)} finding(s), classified {classification}."
@@ -213,10 +341,12 @@ def create_analysis(
         with connection:
             connection.execute(
                 """INSERT INTO analyses
-               (case_id, analysis_type, created_at, risk_score, classification, summary, findings_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+               (case_id, analysis_type, created_at, risk_score, classification, summary, findings_json, owner_id,
+                analyzer_contract_version, detection_ruleset_version, scoring_config_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (case_id, normalized_type, created_at, score, classification, summary,
-                 json.dumps(findings, ensure_ascii=False, separators=(",", ":"))),
+                 json.dumps(findings, ensure_ascii=False, separators=(",", ":")), normalized_owner,
+                 str(analyzer_version)[:64], str(ruleset_version)[:64], str(scoring_config_id)[:128]),
             )
             row = connection.execute("SELECT * FROM analyses WHERE case_id = ?", (case_id,)).fetchone()
     return _record(row)
@@ -226,13 +356,14 @@ def list_analyses(
     *,
     analysis_type: str | None = None,
     limit: int = 200,
+    owner_id: str = "local",
     db_path: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Return recent case summaries, optionally filtered by analysis type."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise ValueError("Limit must be between 1 and 1000.")
-    clauses: list[str] = []
-    parameters: list[Any] = []
+    clauses: list[str] = ["owner_id = ?"]
+    parameters: list[Any] = [_validate_owner_id(owner_id)]
     if analysis_type is not None and analysis_type != "all":
         normalized_type = str(analysis_type).strip().lower()
         if normalized_type not in _ALLOWED_TYPES:
@@ -250,23 +381,72 @@ def list_analyses(
     return [_record(row) for row in rows]
 
 
-def get_analysis(case_id: str, *, db_path: str | Path | None = None) -> dict[str, Any] | None:
+def get_analysis(case_id: str, *, owner_id: str = "local", db_path: str | Path | None = None) -> dict[str, Any] | None:
     """Return one case by its generated ID, or ``None`` if it does not exist."""
     if not isinstance(case_id, str) or not re.fullmatch(r"PL-[A-F0-9]{12}", case_id):
         return None
+    normalized_owner = _validate_owner_id(owner_id)
     path = initialize_database(db_path)
     with closing(_connect(path)) as connection:
         with connection:
-            row = connection.execute("SELECT * FROM analyses WHERE case_id = ?", (case_id,)).fetchone()
+            row = connection.execute("SELECT * FROM analyses WHERE case_id = ? AND owner_id = ?", (case_id, normalized_owner)).fetchone()
     return _record(row) if row else None
 
 
-def delete_analysis(case_id: str, *, db_path: str | Path | None = None) -> bool:
+def delete_analysis(case_id: str, *, owner_id: str = "local", db_path: str | Path | None = None) -> bool:
     """Delete a single generated case ID; return whether a row was removed."""
     if not isinstance(case_id, str) or not re.fullmatch(r"PL-[A-F0-9]{12}", case_id):
         return False
+    normalized_owner = _validate_owner_id(owner_id)
     path = initialize_database(db_path)
     with closing(_connect(path)) as connection:
         with connection:
-            cursor = connection.execute("DELETE FROM analyses WHERE case_id = ?", (case_id,))
+            cursor = connection.execute("DELETE FROM analyses WHERE case_id = ? AND owner_id = ?", (case_id, normalized_owner))
     return cursor.rowcount == 1
+
+
+def _validate_owner_id(owner_id: str) -> str:
+    """Validate a trusted application-supplied owner identifier."""
+    if not isinstance(owner_id, str) or not _OWNER_RE.fullmatch(owner_id):
+        raise ValueError("A valid authenticated owner identifier is required.")
+    return owner_id
+
+
+FEEDBACK_DISPOSITIONS = ("False positive", "Missed detection")
+
+
+def save_analysis_feedback(
+    analysis_id: str, disposition: str, reason: str, *,
+    owner_id: str = "local", db_path: str | Path | None = None,
+) -> bool:
+    """Save one analyst disposition for an owned history record."""
+    owner = _validate_owner_id(owner_id)
+    reason = reason.strip()
+    if disposition not in FEEDBACK_DISPOSITIONS or not 1 <= len(reason) <= 500:
+        raise ValueError("Choose a disposition and enter a reason of up to 500 characters.")
+    reason, _ = redact_sensitive_text(reason)
+    with closing(_connect(initialize_database(db_path))) as connection, connection:
+        cursor = connection.execute(
+            """INSERT INTO analysis_feedback (analysis_id, disposition, reason, updated_at)
+               SELECT case_id, ?, ?, CURRENT_TIMESTAMP FROM analyses
+               WHERE case_id = ? AND owner_id = ?
+               ON CONFLICT(analysis_id) DO UPDATE SET disposition = excluded.disposition,
+                   reason = excluded.reason, updated_at = excluded.updated_at""",
+            (disposition, reason, analysis_id, owner),
+        )
+        return cursor.rowcount == 1
+
+
+def get_analysis_feedback(
+    analysis_id: str, *, owner_id: str = "local", db_path: str | Path | None = None,
+) -> dict[str, str] | None:
+    """Read feedback through the owning analysis."""
+    owner = _validate_owner_id(owner_id)
+    with closing(_connect(initialize_database(db_path))) as connection:
+        row = connection.execute(
+            """SELECT f.disposition, f.reason, f.updated_at FROM analysis_feedback f
+               JOIN analyses a ON a.case_id = f.analysis_id
+               WHERE a.case_id = ? AND a.owner_id = ?""",
+            (analysis_id, owner),
+        ).fetchone()
+    return dict(row) if row else None

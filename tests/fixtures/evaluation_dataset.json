@@ -1,0 +1,122 @@
+{
+  "dataset_name": "PhishLens synthetic static-analysis evaluation",
+  "dataset_version": "1.1.0",
+  "notice": "All indicators use reserved example domains or documentation IP ranges. No sample is a real phishing message, malware, or live malicious indicator. The labels describe expected heuristic alert behavior, not verified maliciousness.",
+  "alert_threshold": 25,
+  "cases": [
+    {"id": "url-multi-digit", "type": "url", "label": "alert", "input": "http://p4ypa1.invalid/login/verify"},
+    {"id": "url-missing-letter", "type": "url", "label": "alert", "input": "http://paypl.invalid/login/verify"},
+    {"id": "url-extra-letter", "type": "url", "label": "alert", "input": "http://paypaal.invalid/login/verify"},
+    {"id": "url-cyrillic-a", "type": "url", "label": "alert", "input": "http://pаypal.invalid/login/verify"},
+    {"id": "url-brand-subdomain", "type": "url", "label": "alert", "input": "http://paypal.support.example/login/verify"},
+    {"id": "url-benign-login", "type": "url", "label": "no_alert", "input": "http://accounts.example.com/login/verify"},
+    {"id": "url-exact-brand-control", "type": "url", "label": "no_alert", "input": "http://help.paypal.example/login/verify"},
+    {"id": "url-benign-unicode", "type": "url", "label": "no_alert", "input": "http://bücher.invalid/login/verify"},
+    {
+      "id": "url-benign-documentation",
+      "type": "url",
+      "label": "no_alert",
+      "input": "https://docs.example.com/security/overview"
+    },
+    {
+      "id": "url-benign-shortener-false-positive-example",
+      "type": "url",
+      "label": "no_alert",
+      "input": "https://bit.ly/team-news"
+    },
+    {
+      "id": "url-ip-login-lure",
+      "type": "url",
+      "label": "alert",
+      "input": "http://198.51.100.24/account/login/verify"
+    },
+    {
+      "id": "url-paypa1-typosquat",
+      "type": "url",
+      "label": "alert",
+      "input": "https://paypa1.invalid/login/verify"
+    },
+    {
+      "id": "email-benign-notice",
+      "type": "email",
+      "label": "no_alert",
+      "input": "From: updates@example.com\nTo: analyst@example.net\nSubject: Monthly service summary\nDate: Tue, 01 Dec 2026 10:00:00 +0000\nMessage-ID: <monthly@example.com>\n\nYour monthly summary is ready in the usual workspace."
+    },
+    {
+      "id": "email-synthetic-brand-impersonation",
+      "type": "email",
+      "label": "alert",
+      "input": "From: Security Team <notice@paypa1.invalid>\nReply-To: verify@collector.invalid\nTo: analyst@example.net\nSubject: PayPal account suspended - urgent action\nAuthentication-Results: mx.example.net; spf=fail; dkim=fail; dmarc=fail\n\nYour account will be suspended. Act now and verify your password at https://paypa1.invalid/login"
+    },
+    {
+      "id": "webpage-benign-static-source",
+      "type": "webpage",
+      "label": "no_alert",
+      "input": "<html><head><title>Example documentation</title></head><body><h1>Service guide</h1><p>Contact support using the address in your account.</p></body></html>"
+    },
+    {
+      "id": "webpage-synthetic-credential-form",
+      "type": "webpage",
+      "label": "alert",
+      "input": "<html><head><title>PayPal account verification</title><meta http-equiv=\"refresh\" content=\"5;url=https://collector.invalid/login\"></head><body><form action=\"https://collector.invalid/submit\" method=\"post\"><input type=\"password\" name=\"password\"><button>Verify PayPal</button></form><iframe hidden src=\"https://collector.invalid/frame\"></iframe><a hidden href=\"https://collector.invalid/help\">Help</a></body></html>"
+    },
+    {
+      "id": "attachment-benign-text",
+      "type": "attachment",
+      "label": "no_alert",
+      "filename": "meeting-notes.txt",
+      "content": "Agenda: review quarterly goals and assign follow-up owners."
+    },
+    {
+      "id": "attachment-synthetic-double-extension",
+      "type": "attachment",
+      "label": "alert",
+      "filename": "invoice.pdf.js",
+      "content": "// Synthetic inert fixture; this file is only parsed as attachment bytes.\nvar note = 'example only';"
+    },
+    {
+      "id": "pdf-weak-metadata-anomaly",
+      "type": "document",
+      "label": "no_alert",
+      "filename": "metadata-example.pdf",
+      "recipe": {
+        "format": "pdf",
+        "metadata": {
+          "/Title": "Synthetic example document",
+          "/Author": "Example Analyst",
+          "/CreationDate": "D:20300101000000Z",
+          "/ModDate": "D:20290101000000Z"
+        }
+      },
+      "expected_findings": ["Document metadata dates are inconsistent"]
+    },
+    {
+      "id": "docm-synthetic-vba-marker",
+      "type": "document",
+      "label": "alert",
+      "filename": "sample.docm",
+      "recipe": {
+        "format": "ooxml",
+        "macro_marker": true,
+        "external_target": "https://example.invalid/resource"
+      },
+      "expected_findings": ["Office VBA project present", "Office external relationships"]
+    }
+  ],
+  "ioc_collection_example": {
+    "input": "https://portal.example.com/help 198.51.100.17 analyst@example.invalid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "minimum_counts": {
+      "urls": 1,
+      "ipv4_addresses": 1,
+      "email_addresses": 1,
+      "file_hashes": 1
+    }
+  },
+  "batch_example": {
+    "filename": "synthetic-batch.txt",
+    "input": "https://portal.example.com/help\nhttps://paypa1.invalid/login\n192.0.2.18\nhttps://portal.example.com/help",
+    "expected_submitted_count": 4,
+    "expected_unique_count": 3,
+    "expected_duplicate_count": 1
+  }
+}

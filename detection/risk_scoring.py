@@ -6,6 +6,13 @@ from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
 from analyzers.url_analyzer import Finding
+from detection.provenance import (
+    ANALYZER_CONTRACT_VERSION,
+    DEFAULT_SCORING_CONFIG_ID,
+    DETECTION_RULESET_VERSION,
+    evidence_source,
+    rule_identifier,
+)
 
 _SEVERITIES = {"info", "low", "medium", "high", "critical"}
 _CLASSIFICATION_THRESHOLDS = ((75, "Critical"), (50, "High"), (25, "Medium"), (0, "Low"))
@@ -43,6 +50,7 @@ class ScoringConfig:
     })
     category_caps: Mapping[str, int] = field(default_factory=lambda: {
         "url": 80,
+        "webpage": 80,
         "email_authentication": 80,
         "email_identity": 80,
         "email_content": 80,
@@ -52,6 +60,7 @@ class ScoringConfig:
     })
     max_score: int = 100
     classification_thresholds: tuple[tuple[int, str], ...] = _CLASSIFICATION_THRESHOLDS
+    config_id: str = DEFAULT_SCORING_CONFIG_ID
 
 
 @dataclass(frozen=True)
@@ -65,6 +74,9 @@ class ScoredFinding:
     base_points: int
     contribution: int
     cap_applied: bool
+    rule_id: str
+    rule_version: str
+    evidence_source: str
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -77,6 +89,13 @@ class ScoredFinding:
             "base_points": self.base_points,
             "contribution": self.contribution,
             "cap_applied": self.cap_applied,
+            "rule_id": self.rule_id,
+            "rule_name": self.title,
+            "rule_version": self.rule_version,
+            "detection_category": self.category,
+            "description": self.explanation,
+            "detection_rationale": self.explanation,
+            "evidence_source": self.evidence_source,
         }
 
 
@@ -87,6 +106,9 @@ class RiskAssessment:
     category_points: dict[str, int]
     findings: tuple[ScoredFinding, ...]
     limitations: tuple[str, ...]
+    analyzer_contract_version: str = ANALYZER_CONTRACT_VERSION
+    detection_ruleset_version: str = DETECTION_RULESET_VERSION
+    scoring_config_id: str = DEFAULT_SCORING_CONFIG_ID
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -95,6 +117,11 @@ class RiskAssessment:
             "category_points": dict(self.category_points),
             "findings": [finding.to_dict() for finding in self.findings],
             "limitations": list(self.limitations),
+            "provenance": {
+                "analyzer_contract_version": self.analyzer_contract_version,
+                "detection_ruleset_version": self.detection_ruleset_version,
+                "scoring_config_id": self.scoring_config_id,
+            },
         }
 
 
@@ -108,13 +135,20 @@ def _field(finding: Finding | Mapping[str, object], name: str, default: str = ""
 
 def _category(title: str) -> str:
     normalized = title.lower()
+    if any(token in normalized for token in (
+        "page source", "webpage", "iframe", "javascript reference", "javascript marker",
+        "form submits", "credential-like form in source", "password input in source",
+        "meta refresh", "data uri", "resource urls", "brand name in title",
+        "hidden hyperlink in source", "executable link scheme",
+    )):
+        return "webpage"
     if normalized == "ioc suspicious hostname heuristic" or normalized.startswith("ioc "):
         return "ioc"
     if any(token in normalized for token in ("spf", "dkim", "dmarc", "authentication-results")):
         return "email_authentication"
     if any(token in normalized for token in ("reply-to", "return-path", "sender", "received routing")):
         return "email_identity"
-    if any(token in normalized for token in ("attachment", "archive", "clamav", "yara", "extension", "pdf", "file identification")):
+    if any(token in normalized for token in ("attachment", "archive", "clamav", "yara", "extension", "pdf", "file identification", "office", "embedded object", "document")):
         return "attachment"
     if any(token in normalized for token in (
         "urgent", "threatening", "payment-themed", "password reset", "confidential",
@@ -247,6 +281,9 @@ def score_findings(
             base_points=int(item["base_points"]),
             contribution=contributions[index],
             cap_applied=cap_applied[index],
+            rule_id=rule_identifier(str(item["title"])),
+            rule_version=DETECTION_RULESET_VERSION,
+            evidence_source=evidence_source(str(item["title"])),
         )
         for index, item in enumerate(prepared)
     )
@@ -260,4 +297,7 @@ def score_findings(
             "Signals may be missing, spoofed, or context-dependent; validate evidence and investigate through trusted sources.",
             "A clean or low score does not establish that an indicator or file is safe.",
         ),
+        analyzer_contract_version=ANALYZER_CONTRACT_VERSION,
+        detection_ruleset_version=DETECTION_RULESET_VERSION,
+        scoring_config_id=policy.config_id,
     )

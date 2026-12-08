@@ -140,6 +140,14 @@ def test_ioc_hostname_candidates_add_only_weak_contextual_points() -> None:
     assert "does not indicate" in result.findings[0].explanation
 
 
+def test_webpage_source_findings_use_their_own_category_cap():
+    result = score_findings([finding("Password input in source", "high")])
+
+    assert result.findings[0].category == "webpage"
+    assert result.score == 50
+    assert result.category_points == {"webpage": 50}
+
+
 def test_serialization_keeps_the_explanation_of_each_contribution() -> None:
     result = score_findings([finding("HTML form embedded in email", "high", "https://submit.invalid")])
     encoded = result.to_dict()
@@ -149,3 +157,8 @@ def test_serialization_keeps_the_explanation_of_each_contribution() -> None:
     assert encoded["findings"][0]["contribution"] == 50
     assert encoded["findings"][0]["next_step"] == "synthetic follow-up"
     assert "estimate" in encoded["limitations"][0]
+    item = encoded["findings"][0]
+    assert item["rule_id"].startswith("PLH-")
+    assert item["rule_version"] == encoded["provenance"]["detection_ruleset_version"]
+    assert item["evidence_source"] == "static analysis of analyst-supplied content"
+    assert encoded["provenance"]["scoring_config_id"] == "phishlens-default-v1"

@@ -1,0 +1,10 @@
+From: Example Billing <billing@notices.example>
+Reply-To: review@support.invalid
+To: analyst@example.invalid
+Subject: Urgent invoice verification
+Message-ID: <phishlens-walkthrough@example.invalid>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p>Urgent: verify your invoice before your account is suspended.</p>
+<p><a href="https://review.invalid/login/verify">https://billing.example/invoice</a></p>

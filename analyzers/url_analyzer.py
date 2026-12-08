@@ -111,6 +111,28 @@ def _edit_distance(left: str, right: str) -> int:
     return previous[-1]
 
 
+# Small explicit comparison table. Keep the submitted hostname intact for reporting.
+_BRAND_LOOKALIKES = str.maketrans("013457аеросуіх", "oleastaepocyix")
+
+
+def _brand_evidence(label: str) -> str | None:
+    if label.startswith("xn--"):
+        try:
+            label = label.encode("ascii").decode("idna")
+        except UnicodeError:
+            return None
+    if label in _BRAND_BASES:
+        return None
+    normalized = label.translate(_BRAND_LOOKALIKES)
+    if normalized in _BRAND_BASES:
+        changes = ", ".join(dict.fromkeys(f"{a} → {b}" for a, b in zip(label, normalized) if a != b))
+        return f"{label} resembles {normalized} after substitutions ({changes})"
+    for brand in _BRAND_BASES:
+        if label.isascii() and _edit_distance(label, brand) == 1:
+            return f"{label} differs from {brand} by one insertion, deletion, or substitution"
+    return None
+
+
 def _registrable_parts(hostname: str) -> tuple[str | None, tuple[str, ...]]:
     extracted = _EXTRACT_DOMAIN(hostname)
     if not extracted.domain or not extracted.suffix:
@@ -231,7 +253,7 @@ def analyze_url(url: str) -> URLAnalysis:
 
     if any(ord(char) > 127 for char in hostname) or "xn--" in ascii_host:
         findings.append(_finding(
-            "Internationalized or Punycode hostname", "medium", hostname,
+            "Internationalized or Punycode hostname", "low", hostname,
             "Unicode characters can resemble characters from another alphabet. Punycode (xn--) is the ASCII representation used for internationalized domain labels; either can be legitimate but deserves visual inspection.",
             "Compare the Unicode and ASCII forms and inspect for mixed scripts or lookalike characters.",
         ))
@@ -260,14 +282,24 @@ def analyze_url(url: str) -> URLAnalysis:
         ))
 
     if registrable_domain:
-        base_label = registrable_domain.rsplit(".", 1)[0].split(".")[-1]
-        close_brands = [brand for brand in _BRAND_BASES if _edit_distance(base_label, brand) == 1]
-        if close_brands:
+        base_label = registrable_domain.split(".", 1)[0]
+        evidence = _brand_evidence(base_label)
+        if evidence:
             findings.append(_finding(
-                "Possible brand typosquatting", "high", f"{base_label} is one edit from {', '.join(close_brands)}",
+                "Possible brand typosquatting", "high", evidence,
                 "A registrable-domain label closely resembles a commonly impersonated brand, a pattern used to make deceptive domains look familiar. Similarity alone does not prove ownership or intent.",
                 "Verify the registrable domain through the brand's known official channel and review the message context; do not rely on page appearance.",
             ))
+
+        elif base_label not in _BRAND_BASES:
+            for label in subdomains:
+                if label in _BRAND_BASES:
+                    findings.append(_finding(
+                        "Brand name in subdomain", "medium", f"{label} appears before {registrable_domain}",
+                        "The brand appears in a subdomain controlled by the registrable domain. Legitimate partner portals can use this naming pattern.",
+                        "Check whether the brand identifies this registrable domain as an authorized service.",
+                    ))
+                    break
 
     findings.append(_finding(
         "Domain registration age not checked", "info", "No registration lookup performed",

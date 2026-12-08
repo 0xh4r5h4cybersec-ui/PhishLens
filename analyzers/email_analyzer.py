@@ -7,11 +7,12 @@ message content to a provider, executes attachments, or stores the raw body.
 from __future__ import annotations
 
 import re
+import ipaddress
 from dataclasses import dataclass
 from email import policy
 from email.message import Message
 from email.parser import BytesParser
-from email.utils import getaddresses
+from email.utils import getaddresses, parsedate_to_datetime
 from typing import Literal
 
 from bs4 import BeautifulSoup
@@ -29,6 +30,11 @@ _AUTH_PATTERN = re.compile(r"(?:^|[;\s])(?:smtp\.)?(spf|dkim|dmarc)\s*=\s*([a-z0
 _URL_TEXT_PATTERN = re.compile(r"^(?:https?://)?(?:[a-z0-9-]+\.)+[a-z0-9-]{2,}(?::\d+)?(?:[/?#].*)?$", re.IGNORECASE)
 _URL_TRAILING_PUNCTUATION = ".,;:!?)]}"
 _COMMON_BRANDS = ("amazon", "apple", "facebook", "google", "microsoft", "netflix", "paypal", "venmo", "whatsapp")
+_MAX_RECEIVED_HEADERS = 100
+_MAX_RECEIVED_HEADER_CHARS = 4096
+_RECEIVED_ROUTE_HOST = re.compile(
+    r"(?i)\b(from|by)\s+(?:\[([0-9a-f:.]+)\]|([a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?))"
+)
 
 _CONTENT_RULES: tuple[tuple[str, Severity, re.Pattern[str], str, str], ...] = (
     (
@@ -65,6 +71,30 @@ _CONTENT_RULES: tuple[tuple[str, Severity, re.Pattern[str], str, str], ...] = (
 
 
 @dataclass(frozen=True)
+class ReceivedHop:
+    """One bounded Received header parsed as untrusted routing metadata."""
+
+    header_order: int
+    received_at: str | None
+    from_host: str | None
+    by_host: str | None
+    hostnames: tuple[str, ...]
+    ip_addresses: tuple[str, ...]
+    raw_header: str
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "header_order": self.header_order,
+            "received_at": self.received_at,
+            "from_host": self.from_host,
+            "by_host": self.by_host,
+            "hostnames": list(self.hostnames),
+            "ip_addresses": list(self.ip_addresses),
+            "raw_header": self.raw_header,
+        }
+
+
+@dataclass(frozen=True)
 class EmailAnalysis:
     """Structured result. The original body is intentionally not included."""
 
@@ -85,6 +115,7 @@ class EmailAnalysis:
     extracted_email_addresses: tuple[str, ...]
     findings: tuple[Finding, ...]
     extracted_iocs: IOCReport | None = None
+    received_headers: tuple[ReceivedHop, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -98,6 +129,7 @@ class EmailAnalysis:
             "date": self.date,
             "message_id": self.message_id,
             "received_header_count": self.received_header_count,
+            "received_headers": [item.to_dict() for item in self.received_headers],
             "authentication_results_reported": {
                 key: list(values) for key, values in self.authentication_results_reported.items()
             },
@@ -138,6 +170,52 @@ def _reported_authentication(message: Message) -> dict[str, tuple[str, ...]]:
             if result not in reported[method]:
                 reported[method].append(result)
     return {method: tuple(results) for method, results in reported.items()}
+
+
+def _parse_received_headers(message: Message) -> tuple[ReceivedHop, ...]:
+    """Parse a capped set of Received lines without treating them as trusted."""
+    raw_headers = message.get_all("Received", [])[:_MAX_RECEIVED_HEADERS]
+    hops: list[ReceivedHop] = []
+    for order, header in enumerate(raw_headers, start=1):
+        raw = str(header)[:_MAX_RECEIVED_HEADER_CHARS]
+        timestamp = None
+        if ";" in raw:
+            try:
+                parsed = parsedate_to_datetime(raw.rsplit(";", 1)[-1].strip())
+                if parsed.tzinfo is not None and parsed.utcoffset() is not None:
+                    timestamp = parsed.isoformat()
+            except (TypeError, ValueError, OverflowError):
+                pass
+
+        route_hosts: dict[str, str] = {}
+        hostnames: list[str] = []
+        for match in _RECEIVED_ROUTE_HOST.finditer(raw):
+            field = match.group(1).casefold()
+            host = (match.group(2) or match.group(3) or "").strip(".[]").lower()
+            if not host:
+                continue
+            route_hosts.setdefault(field, host)
+            try:
+                ipaddress.ip_address(host)
+            except ValueError:
+                if "." in host and host not in hostnames:
+                    hostnames.append(host)
+
+        iocs = extract_iocs(raw)
+        ip_addresses = tuple(dict.fromkeys(
+            [item.value for item in iocs.ipv4_addresses]
+            + [item.value for item in iocs.ipv6_addresses]
+        ))
+        hops.append(ReceivedHop(
+            header_order=order,
+            received_at=timestamp,
+            from_host=route_hosts.get("from"),
+            by_host=route_hosts.get("by"),
+            hostnames=tuple(hostnames),
+            ip_addresses=ip_addresses,
+            raw_header=raw,
+        ))
+    return tuple(hops)
 
 
 def _visible_destination(text: str) -> str | None:
@@ -412,6 +490,7 @@ def analyze_email(raw_email: str | bytes) -> EmailAnalysis:
         extracted_email_addresses=extracted_emails,
         findings=tuple(findings),
         extracted_iocs=extracted_iocs,
+        received_headers=_parse_received_headers(message),
     )
 
 

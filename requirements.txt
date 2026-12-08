@@ -2,5 +2,9 @@ tldextract>=5.3,<6
 beautifulsoup4>=4.12,<5
 python-magic>=0.4.27,<0.5
 requests>=2.31,<3
-streamlit>=1.55,<2
-pytest>=8,<10
+networkx>=3.4,<3.7
+plotly>=6.0,<8
+pypdf>=5,<7
+defusedxml>=0.7.1,<1
+stix2>=3.0.2,<4
+streamlit==1.68.0

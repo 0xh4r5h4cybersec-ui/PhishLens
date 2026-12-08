@@ -30,14 +30,19 @@ MAX_METADATA_RATIO = 1_000
 Severity = Literal["info", "low", "medium", "high", "critical"]
 
 SUPPORTED_EXTENSIONS = {
-    ".pdf", ".docx", ".doc", ".xlsx", ".xls", ".zip", ".exe", ".dll", ".txt", ".html", ".htm", ".js",
+    ".pdf", ".docx", ".docm", ".doc", ".xlsx", ".xlsm", ".xls", ".pptx", ".pptm",
+    ".zip", ".exe", ".dll", ".txt", ".html", ".htm", ".js",
 }
 _EXTENSION_KIND = {
     ".pdf": "PDF document",
     ".docx": "Microsoft Word OOXML document",
+    ".docm": "Microsoft Word OOXML document",
     ".doc": "Microsoft Word legacy document",
     ".xlsx": "Microsoft Excel OOXML workbook",
+    ".xlsm": "Microsoft Excel OOXML workbook",
     ".xls": "Microsoft Excel legacy workbook",
+    ".pptx": "Microsoft PowerPoint OOXML presentation",
+    ".pptm": "Microsoft PowerPoint OOXML presentation",
     ".zip": "ZIP archive",
     ".exe": "Windows PE executable",
     ".dll": "Windows PE dynamic library",
@@ -46,7 +51,7 @@ _EXTENSION_KIND = {
     ".htm": "HTML document",
     ".js": "JavaScript source",
 }
-_RISKY_EXTENSIONS = {".exe", ".dll", ".js", ".html", ".htm", ".doc", ".xls"}
+_RISKY_EXTENSIONS = {".exe", ".dll", ".js", ".html", ".htm", ".doc", ".xls", ".docm", ".xlsm", ".pptm"}
 
 
 @dataclass(frozen=True)
@@ -177,6 +182,8 @@ def _archive_metadata(data: bytes) -> tuple[str, dict[str, object], str | None]:
                 kind = "Microsoft Word OOXML document"
             elif "xl/workbook.xml" in names and "[content_types].xml" in names:
                 kind = "Microsoft Excel OOXML workbook"
+            elif "ppt/presentation.xml" in names and "[content_types].xml" in names:
+                kind = "Microsoft PowerPoint OOXML presentation"
             else:
                 kind = "ZIP archive"
             if len(entries) > MAX_ARCHIVE_ENTRIES:
@@ -356,7 +363,7 @@ def analyze_attachment(
     if extension not in SUPPORTED_EXTENSIONS:
         findings.append(_finding(
             "Unsupported filename extension", "low", extension or "(no extension)",
-            "This initial analyzer is intended for PDF, Office, ZIP, PE, text, HTML, and JavaScript attachments. It still computed hashes and a best-effort signature type without opening the content.",
+            "This analyzer is intended for PDF, Office, ZIP, PE, text, HTML, and JavaScript attachments. It still computed hashes and a best-effort signature type without opening the content.",
             "Treat the file as untrusted and use a format-specific static analyzer if its type is needed.",
         ))
 

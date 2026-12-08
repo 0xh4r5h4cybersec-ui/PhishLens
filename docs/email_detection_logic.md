@@ -6,7 +6,7 @@ Email parsing uses Python's standard `email` package. HTML is inspected with Bea
 |---|---|---|---|
 | From / Reply-To | Parsed sender and reply destinations; differing domains | A reply can be routed away from the displayed sender | Mailing services and support workflows use separate reply domains; verify via trusted contact |
 | Return-Path | Bounce address domain compared with From | A mismatch can add context about delivery infrastructure | Bulk senders commonly use a separate bounce domain; check the expected mail provider |
-| Received | Count of reported routing headers | Helps an analyst examine the reported route | Earlier Received lines can be forged; identify trusted boundary-added headers and gateway logs |
+| Received timeline | Bounded parse of supplied `Received` fields into header order, reported timestamp, from/by hosts, and IPs | Helps an analyst examine the route a message claims to have taken | Header fields can be forged before reaching the trusted boundary; compare the earliest trusted gateway-added header with mail-server logs. The displayed header order is the supplied order, commonly newest-first, and is not proof of transit |
 | Authentication-Results | Reported SPF, DKIM, and DMARC statuses | Failures can indicate spoofing or sender misconfiguration | Header values are untrusted input here; PhishLens does not query DNS, verify signatures, or independently validate these results |
 | Urgency / threats | Deadlines, account suspension, legal threats | Pressure can reduce careful review | Real service notices may use urgency; confirm via the official service independently |
 | Payment / password wording | Invoice, payment failure, reset, or credential requests | Payment and account lures commonly lead to credential theft or fraud | Legitimate billing and reset messages use the same terms; check if the action was expected |
@@ -17,3 +17,5 @@ Email parsing uses Python's standard `email` package. HTML is inspected with Bea
 | URL extraction | HTTP(S) strings and anchor hrefs, deduplicated | Lets the URL module inspect links consistently | Only literal HTTP(S) links are extracted in this phase; no link is opened or expanded |
 
 All authentication statuses are labeled as reported metadata. Missing results are unknown, never treated as a clean outcome. Content and headers are not logged or persisted by this module.
+
+The timeline parser reads at most 100 `Received` headers and caps each displayed raw header at 4 KiB. Parsed dates are shown only when a timezone is present. Host and IP extraction uses the submitted header text; it performs no DNS or network verification. See [email_header_timeline.md](email_header_timeline.md) for interpretation guidance.

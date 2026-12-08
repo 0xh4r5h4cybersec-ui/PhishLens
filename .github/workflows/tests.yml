@@ -1,0 +1,66 @@
+name: Tests and static checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phishlens-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    env:
+      PHISHLENS_MODE: demo
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install Linux file-identification library
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libmagic1
+
+      - name: Install runtime and development dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-dev.txt
+
+      - name: Check installed dependency consistency
+        run: python -m pip check
+
+      - name: Run unit and integration tests
+        run: python -m pytest -q
+
+      - name: Run synthetic offline evaluation
+        run: python -m tests.evaluation_runner
+
+      - name: Compile Python sources
+        run: python -m compileall -q app.py analyzers database detection intelligence reports scripts tests ui utils visualization
+
+      - name: Lint
+        run: ruff check --isolated --select E4,E7,E9,F app.py analyzers database detection intelligence reports scripts tests ui utils visualization
+
+      - name: High-severity security static analysis
+        run: bandit -q -r app.py analyzers database detection intelligence reports scripts ui utils visualization -lll -iii
+
+      - name: Validate documentation paths
+        run: python scripts/check_docs.py

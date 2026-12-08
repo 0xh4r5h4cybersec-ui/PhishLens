@@ -8,9 +8,10 @@ from analyzers.attachment_analyzer import analyze_attachment
 from analyzers.email_analyzer import analyze_email
 from analyzers.ioc_extractor import extract_iocs
 from analyzers.url_analyzer import Finding, analyze_url
+from analyzers.webpage_analyzer import analyze_webpage_source
 from detection.risk_scoring import score_findings
 from intelligence.common import result as intel_result
-from reports.report_generator import build_report, generate_csv, generate_html, generate_json
+from reports.report_generator import build_case_report, build_report, generate_csv, generate_html, generate_json
 
 
 def test_url_report_contains_case_risk_iocs_and_recommended_steps():
@@ -121,3 +122,52 @@ def test_json_csv_and_html_exports_are_structured_and_safe():
     assert "<script>" not in html_value
     assert "&lt;script&gt;" in html_value
     assert "<img" not in html_value
+
+
+def test_webpage_report_includes_evidence_backed_attack_mapping_in_all_formats():
+    source = '<html><form action="https://collector.invalid/submit"><input type="password"></form></html>'
+    result = analyze_webpage_source(source, page_url="https://brand.example.invalid/login")
+    risk = score_findings(result.findings)
+    report = build_report("webpage", {
+        "case_id": "PL-AAAAAAAAAAAA", "analysis_type": "webpage", "timestamp": "2026-12-08T00:00:00+00:00",
+        "result": result, "risk": risk,
+    })
+
+    assert report["mitre_attack_mappings"][0]["technique_id"] == "T1056.003"
+    assert report["analysis_provenance"]["scoring_config_id"] == "phishlens-default-v1"
+    assert "T1056.003" in generate_json(report)
+    assert "mitre_attack_mapping" in generate_csv(report)
+    assert "MITRE ATT&amp;CK associations" in generate_html(report)
+    assert "cross-domain submission" in generate_html(report)
+
+
+def test_complete_case_report_exports_timeline_iocs_dispositions_and_scoped_mapping():
+    report = build_case_report({
+        "case_id": "CS-AAAAAAAAAAAA", "title": "Synthetic review <case>", "description": "Reserved test case",
+        "status": "Under Investigation", "tags": ["synthetic"], "analyst_confidence": 40,
+        "created_at": "2026-12-08T00:00:00+00:00", "updated_at": "2026-12-08T01:00:00+00:00",
+        "analyses": [
+            {"case_id": "PL-AAAAAAAAAAAA", "analysis_type": "email", "created_at": "2026-12-08T00:05:00+00:00",
+             "risk_score": 4, "classification": "Low", "summary": "Synthetic email analysis",
+             "provenance": {"analyzer_contract_version": "1.0.0", "detection_ruleset_version": "1.0.0", "scoring_config_id": "phishlens-default-v1"},
+             "findings": [{"title": "Urgent language", "severity": "low", "evidence": "synthetic lure", "rule_id": "PLH-1", "next_step": "verify"}]},
+            {"case_id": "PL-BBBBBBBBBBBB", "analysis_type": "attachment", "created_at": "2026-12-08T00:06:00+00:00",
+             "risk_score": 60, "classification": "High", "summary": "Synthetic attachment analysis",
+             "provenance": {"analyzer_contract_version": "1.0.0", "detection_ruleset_version": "1.0.0", "scoring_config_id": "phishlens-default-v1"},
+             "findings": [{"title": "Office VBA project present", "severity": "high", "evidence": "macro member", "rule_id": "PLH-2", "next_step": "inspect statically"}]},
+        ],
+        "indicators": [{"indicator_type": "domain", "indicator_value": "example.invalid", "evidence": "synthetic observation", "source_analysis_id": "PL-AAAAAAAAAAAA", "created_at": "2026-12-08T00:10:00+00:00"}],
+        "notes": [{"note_id": "NT-1", "note": "<img src=x onerror=alert(1)>", "created_at": "2026-12-08T00:20:00+00:00"}],
+        "timeline": [{"event_id": "EV-1", "event_type": "indicator_added", "summary": "IOC recorded", "evidence": {}, "created_at": "2026-12-08T00:10:00+00:00"}],
+        "evidence_references": [{"evidence_id": "EVR-1", "evidence_type": "fixture", "reference": "fixture:example", "sha256": "a" * 64, "description": "reserved sample", "created_at": "2026-12-08T00:10:00+00:00"}],
+        "dispositions": [{"analysis_id": "PL-AAAAAAAAAAAA", "finding_key": "key", "finding_title": "Urgent language", "disposition": "Needs Review", "analyst_note": "verify", "updated_at": "2026-12-08T00:30:00+00:00"}],
+    })
+
+    assert report["risk_score"] is None
+    assert report["risk_details"]["linked_analysis_scores"] == [4, 60]
+    assert report["mitre_attack_mappings"][0]["technique_id"] == "T1566.001"
+    assert report["extracted_iocs"]["case_indicators"][0]["defanged_value"] == "example[.]invalid"
+    assert "case_note" in generate_csv(report)
+    html_value = generate_html(report)
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html_value
+    assert "<img src=x" not in html_value

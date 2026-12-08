@@ -9,6 +9,8 @@ Threat-intelligence functions are read-only lookups and are separate from the an
 | VirusTotal API v3 | Existing URL report (`GET /api/v3/urls/{id}`) | The full URL is encoded as a URL-safe Base64 path identifier; no URL scan/submit endpoint is used | `VIRUSTOTAL_API_KEY` |
 | VirusTotal API v3 | Existing file report (`GET /api/v3/files/{hash}`) | Hash only; no file bytes | `VIRUSTOTAL_API_KEY` |
 | URLhaus | Existing URL record (`POST /v1/url/`) | The URL in form data; no malware report submission | `URLHAUS_AUTH_KEY` |
+| IANA RDAP bootstrap + selected TLD registry | Domain registration events and nameservers | The full domain is sent to the RDAP registry selected from IANA's TLD bootstrap data | None |
+| Cloudflare DNS-over-HTTPS | A, AAAA, MX, NS, and TXT records | The full domain is sent in each DNS query to `cloudflare-dns.com` | None |
 
 Both integrations use HTTPS, fixed provider hostnames, bounded connect/read timeouts, and disabled redirects. Credentials are read from environment variables, are not returned in results, and should never be committed. `.env.example` contains blank names only; `.env` is ignored by Git.
 
@@ -29,6 +31,8 @@ URLhaus focuses on URLs distributing malware. Its own policy says phishing-only 
 
 Every result carries its source, query indicator, timestamp, disclosure text, and a limited set of provider fields. Provider response bodies, credentials, and request exception strings are not exposed. No API tests contact the live providers.
 
+The optional [domain intelligence workflow](domain_intelligence.md) is separate from VirusTotal and URLhaus. It is available only in Local Mode, requires a domain-specific consent checkbox and button click, disables redirects, and reports each provider and DNS record status. RDAP/DNS results provide registration and resolver context, not a phishing verdict. The queried domain is not opened as a webpage.
+
 ## Example
 
 ```python
@@ -42,3 +46,5 @@ print(result.to_dict())
 ```
 
 The dashboard requires an explicit, indicator-scoped consent control before invoking these functions. Changing the selected indicator invalidates the prior consent, and the report records the provider and disclosure status for a matching result.
+
+MITRE ATT&CK technique mapping is a separate local capability. It reads a pinned versioned mapping file and makes no ATT&CK network request; the mapping rules and evidence gates are documented in [mitre_attack.md](mitre_attack.md).

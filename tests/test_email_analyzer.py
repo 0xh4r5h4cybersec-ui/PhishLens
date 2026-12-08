@@ -130,12 +130,18 @@ def test_plain_and_html_urls_are_deduplicated_and_analyzed_passively() -> None:
 def test_received_headers_are_counted_and_described_as_unverified() -> None:
     result = analyze_headers(
         "From: Sender <sender@example.invalid>\n"
-        "Received: from host1.example.invalid by mx.example.invalid\n"
-        "Received: from host2.example.invalid by host1.example.invalid\n"
+        "Received: from host1.example.invalid (host1.example.invalid [192.0.2.10]) by mx.example.invalid; Tue, 08 Dec 2026 10:00:00 +0000\n"
+        "Received: from host2.example.invalid ([2001:db8::1]) by host1.example.invalid; Tue, 08 Dec 2026 09:59:00 +0000\n"
     )
 
     assert result.received_header_count == 2
     assert "Received routing headers present" in finding_titles(result)
+    assert result.received_headers[0].from_host == "host1.example.invalid"
+    assert result.received_headers[0].by_host == "mx.example.invalid"
+    assert result.received_headers[0].received_at == "2026-12-08T10:00:00+00:00"
+    assert "192.0.2.10" in result.received_headers[0].ip_addresses
+    assert "2001:db8::1" in result.received_headers[1].ip_addresses
+    assert result.to_dict()["received_headers"][0]["header_order"] == 1
 
 
 def test_empty_and_over_limit_inputs_fail_without_exposing_body() -> None:

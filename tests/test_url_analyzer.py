@@ -45,6 +45,13 @@ def test_at_sign_and_typo_like_brand_domain_are_reported() -> None:
     assert "Possible brand typosquatting" in found
 
 
+def test_digit_homoglyph_brand_domain_is_reported() -> None:
+    result = analyze_url("http://p4ypa1.invalid/login/verify")
+
+    finding = next(item for item in result.findings if item.title == "Possible brand typosquatting")
+    assert "paypal" in finding.evidence
+
+
 def test_subdomain_depth_and_long_url_are_reported() -> None:
     url = "https://a.b.c.d.e.example.com/" + ("x" * 2050)
     found = titles(url)

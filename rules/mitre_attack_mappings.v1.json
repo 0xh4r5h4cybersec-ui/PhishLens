@@ -1,0 +1,43 @@
+{
+  "mapping_version": "phishlens-mitre-mappings-1.0.0",
+  "dataset": "MITRE ATT&CK Enterprise",
+  "dataset_version": "20.1",
+  "dataset_released": "2026-11-05",
+  "source": "https://attack.mitre.org/",
+  "mappings": [
+    {
+      "technique_id": "T1566.002",
+      "technique_name": "Spearphishing Link",
+      "tactic": "Initial Access",
+      "reference": "https://attack.mitre.org/techniques/T1566/002/",
+      "explanation": "A supplied email contains a URL together with a specific deceptive-link indicator. This supports a possible link-delivery technique association; it does not establish that the message was sent by an adversary or that the URL is malicious.",
+      "confidence": "medium",
+      "requirements": [
+        {"analysis_type": "email", "any_finding_titles": ["Displayed link destination does not match hyperlink", "Hidden hyperlink in HTML body"]}
+      ]
+    },
+    {
+      "technique_id": "T1056.003",
+      "technique_name": "Web Portal Capture",
+      "tactic": "Credential Access",
+      "reference": "https://attack.mitre.org/techniques/T1056/003/",
+      "explanation": "Static page source contains a password input and a form whose destination is outside the supplied page's registrable domain. This is evidence of a credential-capture capability and cross-domain submission, not proof of adversary control or credential theft.",
+      "confidence": "medium",
+      "requirements": [
+        {"analysis_type": "webpage", "requires_all_finding_titles": ["Password input in source", "Form submits to a different registrable domain"]}
+      ]
+    },
+    {
+      "technique_id": "T1566.001",
+      "technique_name": "Spearphishing Attachment",
+      "tactic": "Initial Access",
+      "reference": "https://attack.mitre.org/techniques/T1566/001/",
+      "explanation": "An analyst linked an email investigation and a separate attachment analysis in the same case, and the attachment contains an active-content indicator. The case link is analyst-supplied context; this is only a possible attachment-delivery association and does not prove the attachment arrived with that message.",
+      "confidence": "low",
+      "requirements": [
+        {"analysis_type": "email", "any_finding_titles": ["Possible brand impersonation", "Urgent language", "Threatening language"]},
+        {"analysis_type": "attachment", "any_finding_titles": ["Office VBA project present", "PDF JavaScript indicators", "PDF action indicators"]}
+      ]
+    }
+  ]
+}
